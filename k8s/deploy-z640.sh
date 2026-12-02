@@ -6,9 +6,10 @@
 # rules on Debian 13 are never disturbed.
 #
 # Usage:
-#   ./k8s/deploy-z640.sh                    # Deploy using images from ghcr.io/cyrillemortier/*
-#   ./k8s/deploy-z640.sh --build-local      # Build locally with Podman (daemonless) & import into k3s containerd
-#   ./k8s/deploy-z640.sh --node <hostname>  # Pin explicitly to a specific node hostname in addition to amd64
+#   ./k8s/deploy-z640.sh                                    # Deploy from ghcr.io/cyrillemortier/*
+#   ./k8s/deploy-z640.sh --registry gitea.monlab.lan/user   # Deploy from your Gitea Container Registry
+#   ./k8s/deploy-z640.sh --build-local                      # Build locally with Podman & import into k3s
+#   ./k8s/deploy-z640.sh --node <hostname>                  # Pin explicitly to a specific node hostname
 set -euo pipefail
 
 cd "$(cd "$(dirname "$0")/.." && pwd)"
@@ -32,6 +33,11 @@ while [ $# -gt 0 ]; do
       IMAGE_TAG="z640"
       shift
       ;;
+    --registry)
+      IMAGE_PREFIX="${2:?--registry requires <gitea-host>/<owner>}"
+      IMAGE_PREFIX="${IMAGE_PREFIX%/}"
+      shift 2
+      ;;
     --node)
       TARGET_NODE="${2:?--node requires a node name}"
       shift 2
@@ -41,7 +47,7 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     -h|--help)
-      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)

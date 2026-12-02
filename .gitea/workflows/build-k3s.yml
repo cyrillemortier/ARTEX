@@ -1,0 +1,90 @@
+name: build-k3s-images
+
+# Gitea Actions workflow: compiles the 4 ARTEX images for k3s (Z640 amd64)
+# and pushes them directly into your Gitea Container Registry.
+# Note: When .gitea/workflows/ exists, Gitea Actions ignores .github/workflows/,
+# preventing GitHub-specific workflows (GHCR / triage bot) from failing on Gitea.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feat/k8s-backend
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute Gitea Registry prefix
+        id: reg
+        run: |
+          # Strip http:// or https:// and trailing slash from GITEA_SERVER_URL
+          host="${GITEA_SERVER_URL#https://}"
+          host="${host#http://}"
+          host="${host%/}"
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "host=${host}" >> "$GITHUB_OUTPUT"
+          echo "prefix=${host}/${owner}" >> "$GITHUB_OUTPUT"
+          echo "Building images under registry prefix: ${host}/${owner}"
+
+      - name: Log in to Gitea Container Registry
+        run: |
+          printf '%s' "${{ gitea.token }}" | docker login "${{ steps.reg.outputs.host }}" -u "${{ gitea.actor }}" --password-stdin
+
+      - name: Build and push artex-runner
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg BUILDPLATFORM=linux/amd64 \
+            --build-arg TARGETOS=linux \
+            --build-arg TARGETARCH=amd64 \
+            --build-arg "ARTEX_VERSION=${GITHUB_SHA::12}" \
+            -f Dockerfile.runner \
+            -t "${{ steps.reg.outputs.prefix }}/artex-runner:latest" \
+            -t "${{ steps.reg.outputs.prefix }}/artex-runner:${GITHUB_SHA::12}" \
+            .
+          docker push "${{ steps.reg.outputs.prefix }}/artex-runner:latest"
+          docker push "${{ steps.reg.outputs.prefix }}/artex-runner:${GITHUB_SHA::12}"
+
+      - name: Build and push artex-worker
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg BUILDPLATFORM=linux/amd64 \
+            --build-arg TARGETOS=linux \
+            --build-arg TARGETARCH=amd64 \
+            -f Dockerfile.worker \
+            -t "${{ steps.reg.outputs.prefix }}/artex-worker:latest" \
+            -t "${{ steps.reg.outputs.prefix }}/artex-worker:${GITHUB_SHA::12}" \
+            .
+          docker push "${{ steps.reg.outputs.prefix }}/artex-worker:latest"
+          docker push "${{ steps.reg.outputs.prefix }}/artex-worker:${GITHUB_SHA::12}"
+
+      - name: Build and push artex-egress-proxy
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg BUILDPLATFORM=linux/amd64 \
+            --build-arg TARGETOS=linux \
+            --build-arg TARGETARCH=amd64 \
+            -f Dockerfile.egress-proxy \
+            -t "${{ steps.reg.outputs.prefix }}/artex-egress-proxy:latest" \
+            -t "${{ steps.reg.outputs.prefix }}/artex-egress-proxy:${GITHUB_SHA::12}" \
+            .
+          docker push "${{ steps.reg.outputs.prefix }}/artex-egress-proxy:latest"
+          docker push "${{ steps.reg.outputs.prefix }}/artex-egress-proxy:${GITHUB_SHA::12}"
+
+      - name: Build and push artex panel
+        run: |
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg BUILDPLATFORM=linux/amd64 \
+            --build-arg TARGETOS=linux \
+            --build-arg TARGETARCH=amd64 \
+            --build-arg "ARTEX_VERSION=gitea-${GITHUB_RUN_NUMBER}" \
+            --build-arg "ARTEX_REVISION=${GITHUB_SHA}" \
+            -f Dockerfile \
+            -t "${{ steps.reg.outputs.prefix }}/artex:latest" \
+            -t "${{ steps.reg.outputs.prefix }}/artex:${GITHUB_SHA::12}" \
+            .
+          docker push "${{ steps.reg.outputs.prefix }}/artex:latest"
+          docker push "${{ steps.reg.outputs.prefix }}/artex:${GITHUB_SHA::12}"
