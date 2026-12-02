@@ -13,6 +13,7 @@ const (
 	ModeOff      = "off"
 
 	EnvSandboxMode   = "ARTEX_SANDBOX"
+	EnvRunnerBackend = "ARTEX_RUNNER_BACKEND"
 	EnvRunnerURL     = "ARTEX_RUNNER_URL"
 	EnvRunnerToken   = "ARTEX_RUNNER_TOKEN"
 	EnvWorkerImage   = "ARTEX_WORKER_IMAGE"
@@ -22,14 +23,28 @@ const (
 	EnvTaskNetPrefix = "ARTEX_TASK_NET_PREFIX"
 	EnvEgressNet     = "ARTEX_EGRESS_NET"
 
-	DefaultRunnerURL     = "http://artex-runner:8789"
-	DefaultRunnerAddr    = ":8789"
-	DefaultWorkerImage   = "artex-worker:local"
-	DefaultProxyImage    = "artex-egress-proxy:local"
-	DefaultWorkspaceRoot = "/app/data/tasks"
-	DefaultAuditRoot     = "/app/data/egress-audit"
-	DefaultTaskNetPrefix = "artex-task-"
-	DefaultEgressNet     = "egress-net"
+	EnvK8sNamespace       = "ARTEX_K8S_NAMESPACE"
+	EnvK8sDataPVC         = "ARTEX_K8S_DATA_PVC"
+	EnvK8sNodeSelector    = "ARTEX_K8S_NODE_SELECTOR"
+	EnvK8sImagePullPolicy = "ARTEX_K8S_IMAGE_PULL_POLICY"
+	EnvK8sPodReadyTimeout = "ARTEX_K8S_POD_READY_TIMEOUT"
+	EnvK8sWorkerCPULimit  = "ARTEX_K8S_WORKER_CPU_LIMIT"
+	EnvK8sWorkerMemLimit  = "ARTEX_K8S_WORKER_MEM_LIMIT"
+
+	BackendDocker = "docker"
+	BackendK8s    = "k8s"
+
+	DefaultRunnerURL       = "http://artex-runner:8789"
+	DefaultRunnerAddr      = ":8789"
+	DefaultWorkerImage     = "artex-worker:local"
+	DefaultProxyImage      = "artex-egress-proxy:local"
+	DefaultWorkspaceRoot   = "/app/data/tasks"
+	DefaultAuditRoot       = "/app/data/egress-audit"
+	DefaultTaskNetPrefix   = "artex-task-"
+	DefaultEgressNet       = "egress-net"
+	DefaultK8sNamespace    = "artex"
+	DefaultK8sDataPVC      = "artex-data"
+	DefaultImagePullPolicy = "IfNotPresent"
 
 	DefaultProxyPort = 3128
 	DefaultSocksPort = 1080
