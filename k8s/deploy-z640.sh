@@ -56,14 +56,21 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# Detect kubectl / k3s kubectl
+# Detect a working kubectl command (on k3s, /usr/local/bin/kubectl exists for all
+# users, but /etc/rancher/k3s/k3s.yaml is mode 0600 root-only by default, causing
+# unprivileged `kubectl` to fall back to localhost:8080).
 KUBECTL=()
-if command -v kubectl >/dev/null 2>&1 && kubectl version --client >/dev/null 2>&1; then
+if command -v kubectl >/dev/null 2>&1 && kubectl get --raw=/readyz >/dev/null 2>&1; then
   KUBECTL=(kubectl)
-elif command -v k3s >/dev/null 2>&1; then
+elif command -v k3s >/dev/null 2>&1 && sudo test -f /etc/rancher/k3s/k3s.yaml && sudo k3s kubectl get --raw=/readyz >/dev/null 2>&1; then
   KUBECTL=(sudo k3s kubectl)
+elif command -v kubectl >/dev/null 2>&1 && sudo test -f /etc/rancher/k3s/k3s.yaml && sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get --raw=/readyz >/dev/null 2>&1; then
+  KUBECTL=(sudo KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl)
 else
-  die "neither kubectl nor k3s was found on PATH"
+  if systemctl is-active --quiet k3s-agent 2>/dev/null && ! sudo test -f /etc/rancher/k3s/k3s.yaml; then
+    die "Z640 is running 'k3s-agent' (worker node), so /etc/rancher/k3s/k3s.yaml lives on your k3s server (master) node. Copy k3s.yaml to ~/.kube/config (replacing 127.0.0.1 with the master IP), or run deploy-z640.sh from the k3s master node."
+  fi
+  die "cannot reach k3s API server (checked kubectl and sudo k3s kubectl). Is k3s running ('sudo systemctl status k3s') or is KUBECONFIG needed?"
 fi
 
 # Verify cluster access & auto-detect amd64 Z640 node
