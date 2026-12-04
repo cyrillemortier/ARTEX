@@ -42,17 +42,40 @@ func run() int {
 		}
 		return killUID(uid)
 	}
-	if len(os.Args) < 4 || os.Args[2] != "--" {
-		fmt.Fprintln(os.Stderr, "usage: artex-exec-wrap <timeout_ms> -- <argv...>")
+
+	var workdir string
+	var extraEnv []string
+	args := os.Args[1:]
+	for len(args) >= 2 {
+		switch args[0] {
+		case "--workdir":
+			workdir = args[1]
+			args = args[2:]
+		case "--env":
+			extraEnv = append(extraEnv, args[1])
+			args = args[2:]
+		default:
+			goto parsedFlags
+		}
+	}
+parsedFlags:
+	if len(args) < 3 || args[1] != "--" {
+		fmt.Fprintln(os.Stderr, "usage: artex-exec-wrap [--workdir <dir>] [--env KEY=VAL ...] <timeout_ms> -- <argv...>")
 		return 2
 	}
-	timeoutMS, err := strconv.Atoi(os.Args[1])
+	timeoutMS, err := strconv.Atoi(args[0])
 	if err != nil || timeoutMS <= 0 {
 		timeoutMS = 600000
 	}
-	argv := os.Args[3:]
+	argv := args[2:]
 
 	cmd := exec.Command(argv[0], argv[1:]...)
+	if workdir != "" {
+		cmd.Dir = workdir
+	}
+	if len(extraEnv) > 0 {
+		cmd.Env = append(os.Environ(), extraEnv...)
+	}
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

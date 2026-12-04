@@ -1,0 +1,82 @@
+name: k3s-images
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feat/k8s-backend
+    paths-ignore:
+      - "k8s/**"
+      - ".gitea/**"
+      - "**/*.md"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  # Build the 4 images needed by k8s/artex-z640.yaml for linux/amd64 (Z640).
+  # Multi-arch linux/arm64 can also be enabled when expanding workers to phones.
+  sandbox-images:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { name: artex-runner, dockerfile: Dockerfile.runner }
+          - { name: artex-worker, dockerfile: Dockerfile.worker }
+          - { name: artex-egress-proxy, dockerfile: Dockerfile.egress-proxy }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Lowercase owner
+        id: owner
+        run: echo "lc=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - name: Push sandbox image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.lc }}/${{ matrix.name }}:latest
+            ghcr.io/${{ steps.owner.outputs.lc }}/${{ matrix.name }}:${{ github.sha }}
+          build-args: |
+            ARTEX_VERSION=${{ github.sha }}
+
+  panel-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Lowercase owner
+        id: owner
+        run: echo "lc=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push panel image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.lc }}/artex:latest
+            ghcr.io/${{ steps.owner.outputs.lc }}/artex:${{ github.sha }}
+          build-args: |
+            ARTEX_VERSION=k8s-${{ github.run_number }}
+            ARTEX_REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
